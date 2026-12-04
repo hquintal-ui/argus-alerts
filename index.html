@@ -41,21 +41,35 @@
   .hl { outline:3px solid var(--red); }
   ol { margin:8px 0 0; padding-left:20px; }
   .msg { min-height:20px; font-size:14px; margin-top:8px; }
+  header .grow { flex:1; min-width:0; }
+  button.mini { width:auto; margin:0; padding:7px 12px; font-size:13px; border-radius:10px; background:transparent; color:var(--ink); border:1px solid var(--line); }
+  .banner { border-radius:12px; padding:12px 14px; margin:6px 0 4px; font-size:15px; font-weight:600; }
+  .banner.bad { background:var(--red); color:#fff; }
+  .banner.bad button { background:#fff; color:var(--red); margin-top:10px; }
+  .banner .small { font-weight:400; font-size:13px; margin-top:4px; }
+  .pf { font-size:18px; font-weight:700; color:var(--muted); margin-top:2px; }
+  .nums { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:12px; }
+  .nums div { background:var(--bg); border-radius:10px; padding:8px 10px; }
+  .nums small { display:block; font-size:12px; color:var(--muted); }
+  .nums b { display:block; font-size:21px; line-height:1.2; }
+  .up { color:var(--green); } .down { color:var(--red); }
+  .rt { font-size:16px; font-weight:700; margin-top:10px; }
 </style>
 </head>
 <body>
 <header>
   <img src="icon-192.png" alt="">
-  <div><h1>Argus stop alerts</h1><div class="sub" id="who">Loading…</div></div>
+  <div class="grow"><h1>Argus stop alerts</h1><div class="sub" id="who">Loading…</div></div>
+  <button class="mini" id="test" style="display:none">Test</button>
 </header>
 
-<div class="card" id="setup">
-  <div class="row"><strong>Alerts on this phone</strong><span class="pill" id="state">Checking…</span></div>
-  <div id="installHelp" class="note" style="display:none"></div>
-  <button class="primary" id="enable" style="display:none">Turn on alerts</button>
-  <button class="quiet" id="test" style="display:none">Send me a test alert</button>
-  <div class="msg" id="setupMsg"></div>
+<div class="banner bad" id="offBanner" style="display:none">
+  <div id="offText">Alerts are OFF on this phone.</div>
+  <div class="small" id="offHelp"></div>
+  <button id="enable" style="display:none">Turn alerts back on</button>
 </div>
+<div id="installHelp" class="note" style="display:none"></div>
+<div class="msg" id="setupMsg"></div>
 
 <div id="alerts"></div>
 
@@ -90,7 +104,17 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  function setState(txt, cls) { var s = $('state'); s.textContent = txt; s.className = 'pill ' + (cls || ''); }
+  // Alerts are always on: no off switch. If the phone blocks them, a red warning stays in the header.
+  function setState(txt, cls) {
+    var off = cls === 'off' || cls === 'warn';
+    $('offBanner').style.display = off ? 'block' : 'none';
+    if (off) $('offText').textContent = 'Alerts are OFF on this phone: ' + txt + '.';
+  }
+  function subscribe() {
+    return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID) }).then(function (sub) {
+      return api({ action: 'subscribe', subscription: sub.toJSON(), device: deviceName() });
+    });
+  }
   function deviceName() {
     if (isIOS) return 'iPhone'; if (/Android/.test(ua)) return 'Android'; return 'Browser';
   }
@@ -120,17 +144,21 @@
       return reg.pushManager.getSubscription();
     }).then(function (sub) {
       if (Notification.permission === 'denied') {
-        setState('Blocked', 'off');
-        $('setupMsg').textContent = 'Notifications are blocked for this site. Allow them in your phone or browser settings, then reopen this page.';
+        setState('notifications are blocked', 'off');
+        $('offHelp').textContent = 'Allow notifications for Argus Alerts in your phone settings (Settings, Notifications), then reopen this app.';
+        $('enable').style.display = 'none';
+        $('test').style.display = 'none';
         return;
       }
-      if (sub && Notification.permission === 'granted') {
+      if (Notification.permission === 'granted') {
         setState('On', 'on');
         $('enable').style.display = 'none';
-        $('test').style.display = 'block';
-        api({ action: 'subscribe', subscription: sub.toJSON(), device: deviceName() });
+        $('test').style.display = 'inline-block';
+        if (sub) api({ action: 'subscribe', subscription: sub.toJSON(), device: deviceName() });
+        else subscribe().catch(function (e) { setState('could not register this phone', 'off'); $('offHelp').textContent = String(e && e.message || e); });
       } else {
-        setState('Off', 'off');
+        setState('not allowed yet', 'off');
+        $('offHelp').textContent = 'Tap the button and choose Allow.';
         $('enable').style.display = 'block';
         $('test').style.display = 'none';
       }
@@ -141,14 +169,12 @@
     $('setupMsg').textContent = '';
     Notification.requestPermission().then(function (p) {
       if (p !== 'granted') throw new Error('Notifications were not allowed.');
-      return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID) });
-    }).then(function (sub) {
-      return api({ action: 'subscribe', subscription: sub.toJSON(), device: deviceName() });
+      return subscribe();
     }).then(function (res) {
       if (!res.ok) throw new Error(res.message || 'Could not save this phone.');
       $('setupMsg').textContent = 'This phone will now get Argus stop alerts.';
       refreshSetup();
-    }).catch(function (e) { $('setupMsg').textContent = String(e && e.message || e); });
+    }).catch(function (e) { $('offHelp').textContent = String(e && e.message || e); refreshSetup(); });
   };
 
   $('test').onclick = function () {
@@ -161,7 +187,13 @@
   };
 
   function label(a) { return (a.is_test ? 'TEST ' : '') + a.ticker; }
-  function money(v) { return v ? '$' + Number(v).toFixed(2) : 'n/a'; }
+  function isCA(tk) { return /\.(TO|V|NE|CN)$/i.test(String(tk || '')); }
+  function money(v, tk) {
+    if (v === null || v === undefined || v === '' || isNaN(Number(v)) || (Number(v) === 0)) return 'n/a';
+    var n = Number(v);
+    return (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (isCA(tk) ? ' CAD' : '');
+  }
+  function mmss(s) { s = Math.max(0, Math.round(Number(s) || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   function answerText(x) { return x === 'on_it' ? 'On it' : x === 'cant' ? "Can't" : 'No answer'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
@@ -176,14 +208,28 @@
         : a.status === 'taken' ? '<span class="pill on">' + esc(a.taken_by) + ' on it</span>'
         : '<span class="pill">Closed</span>';
       var when = a.created ? new Date(a.created).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
-      var ppl = (a.people || []).map(function (p) { return '<li><span>' + esc(p.name) + '</span><span>' + answerText(p.answer) + '</span></li>'; }).join('');
+      // Who answered what: only while nobody has it. Once taken, the header says who.
+      var ppl = a.status === 'open' ? (a.people || []).map(function (p) { return '<li><span>' + esc(p.name) + '</span><span>' + answerText(p.answer) + '</span></li>'; }).join('') : '';
+      var hasCard = a.cost !== null && a.cost !== undefined && Number(a.cost) > 0;
+      var pr = Number(a.profit);
+      var nums = hasCard
+        ? '<div class="nums"><div><small>Purchase cost</small><b>' + money(a.cost, a.ticker) + '</b></div>'
+          + '<div><small>Price at alert</small><b>' + money(a.price, a.ticker) + '</b></div>'
+          + '<div><small>Profit</small><b class="' + (pr >= 0 ? 'up' : 'down') + '">' + (pr >= 0 ? '+' : '') + money(pr, a.ticker) + '</b></div></div>'
+        : '<div class="nums"><div><small>Price at alert</small><b>' + money(a.price, a.ticker) + '</b></div><div><small>Stop</small><b>' + money(a.stop, a.ticker) + '</b></div></div>';
+      var rt = a.status === 'taken'
+        ? (a.response_secs !== null && a.response_secs !== undefined ? '<div class="rt">Response time ' + mmss(a.response_secs) + '</div>' : '')
+        : a.status === 'open' && a.created ? '<div class="rt warn">Open for <span class="tick" data-since="' + esc(a.created) + '">' + mmss((Date.now() - new Date(a.created).getTime()) / 1000) + '</span></div>' : '';
+      var small = [a.shares ? a.shares + ' shares' : '', hasCard ? 'stop ' + money(a.stop, a.ticker) : '', when].filter(Boolean).join(' · ');
       var btns = a.status === 'open'
         ? '<div class="btns"><button class="go" data-a="' + esc(a.alert_id) + '" data-x="on_it">Yes, I\'m on it</button><button class="no" data-a="' + esc(a.alert_id) + '" data-x="cant">No, I can\'t</button></div>'
         : '';
       return '<div class="card' + (a.alert_id === focusId ? ' hl' : '') + '" id="c_' + esc(a.alert_id) + '">'
         + '<div class="row"><span class="ticker">SELL ' + esc(label(a)) + '</span>' + st + '</div>'
-        + '<div class="note">' + esc(a.portfolio) + ' · last ' + money(a.price) + ' · stop ' + money(a.stop) + ' · ' + esc(when) + '</div>'
-        + '<ul class="people">' + ppl + '</ul>' + btns + '<div class="msg" id="m_' + esc(a.alert_id) + '"></div></div>';
+        + '<div class="pf">' + esc(a.portfolio) + '</div>'
+        + nums + rt
+        + '<div class="note" style="margin-top:8px">' + esc(small) + '</div>'
+        + (ppl ? '<ul class="people">' + ppl + '</ul>' : '') + btns + '<div class="msg" id="m_' + esc(a.alert_id) + '"></div></div>';
     }).join('');
     Array.prototype.forEach.call(box.querySelectorAll('button[data-a]'), function (b) {
       b.onclick = function () {
@@ -201,6 +247,12 @@
     if (!t) return;
     api({ action: 'state' }).then(function (d) { render(d); if (after) after(); }).catch(function () {});
   }
+
+  setInterval(function () {
+    Array.prototype.forEach.call(document.querySelectorAll('.tick'), function (el) {
+      el.textContent = mmss((Date.now() - new Date(el.getAttribute('data-since')).getTime()) / 1000);
+    });
+  }, 1000);
 
   refreshSetup();
   loadState();
