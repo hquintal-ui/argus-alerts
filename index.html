@@ -137,7 +137,8 @@
     if (!t) { setState('Link incomplete', 'off'); $('setupMsg').textContent = 'Open the full link you were sent.'; return; }
     var blocked = showInstallHelp();
     if (!pushOK) { setState(blocked ? 'Add to Home Screen first' : 'Not supported here', 'warn'); return; }
-    navigator.serviceWorker.register('sw.js', { scope: './' }).then(function (r) {
+    navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' }).then(function (r) {
+      r.update().catch(function () {});
       reg = r;
       return navigator.serviceWorker.ready;
     }).then(function () {
@@ -246,10 +247,10 @@
   // Notifications for alerts that are no longer open (taken, closed, info messages) are cleared
   // whenever the app is open, so the icon badge only counts alerts that still need a seller.
   function clearStale(d) {
-    if (!reg || !reg.getNotifications) return;
+    if (!('serviceWorker' in navigator)) return;
     var open = {};
     ((d && d.alerts) || []).forEach(function (a) { if (a.status === 'open') open[a.alert_id] = 1; });
-    reg.getNotifications().then(function (ns) {
+    navigator.serviceWorker.ready.then(function (r) { return r.getNotifications(); }).then(function (ns) {
       ns.forEach(function (n) { var x = n.data || {}; if (!(x.alert_id && open[x.alert_id] && x.actions)) n.close(); });
       var left = Object.keys(open).length;
       if (navigator.setAppBadge) { if (left) navigator.setAppBadge(left).catch(function () {}); else navigator.clearAppBadge().catch(function () {}); }
