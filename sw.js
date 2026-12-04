@@ -57,10 +57,14 @@ self.addEventListener('notificationclick', function (e) {
       })
         .then(function (r) { return r.json(); })
         .then(function (res) {
+          // Short confirmation that clears itself, so it doesn't sit in the tray or the icon badge.
+          var tag = d.tag || 'argus';
           return self.registration.showNotification(res.title || 'Argus', {
-            body: res.message || '', tag: d.tag || 'argus', icon: ICON,
+            body: res.message || '', tag: tag, icon: ICON, silent: true,
             data: { t: d.t, alert_id: d.alert_id, tag: d.tag }
-          });
+          }).then(function () { return new Promise(function (ok) { setTimeout(ok, 6000); }); })
+            .then(function () { return self.registration.getNotifications({ tag: tag }); })
+            .then(function (ns) { ns.forEach(function (x) { if (!(x.data && x.data.actions)) x.close(); }); });
         })
         .catch(function () { return openApp(d); })
     );
