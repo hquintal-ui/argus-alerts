@@ -205,7 +205,7 @@
     if (!list.length) { box.innerHTML = '<div class="card note">No stop alerts yet.</div>'; return; }
     box.innerHTML = list.map(function (a) {
       var st = a.status === 'open' ? '<span class="pill off">Needs a seller</span>'
-        : a.status === 'taken' ? '<span class="pill on">' + esc(a.taken_by) + ' on it</span>'
+        : a.status === 'taken' ? '<span class="pill on">Done</span>'
         : '<span class="pill">Closed</span>';
       var when = a.created ? new Date(a.created).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
       // Who answered what: only while nobody has it. Once taken, the header says who.
@@ -218,7 +218,7 @@
           + '<div><small>Profit</small><b class="' + (pr >= 0 ? 'up' : 'down') + '">' + (pr >= 0 ? '+' : '') + money(pr, a.ticker) + '</b></div></div>'
         : '<div class="nums"><div><small>Price at alert</small><b>' + money(a.price, a.ticker) + '</b></div><div><small>Stop</small><b>' + money(a.stop, a.ticker) + '</b></div></div>';
       var rt = a.status === 'taken'
-        ? (a.response_secs !== null && a.response_secs !== undefined ? '<div class="rt">Response time ' + mmss(a.response_secs) + '</div>' : '')
+        ? '<div class="rt">Taken by ' + esc(a.taken_by) + (a.response_secs !== null && a.response_secs !== undefined ? ' in ' + mmss(a.response_secs) : '') + '</div>'
         : a.status === 'open' && a.created ? '<div class="rt warn">Open for <span class="tick" data-since="' + esc(a.created) + '">' + mmss((Date.now() - new Date(a.created).getTime()) / 1000) + '</span></div>' : '';
       var small = [a.shares ? a.shares + ' shares' : '', hasCard ? 'stop ' + money(a.stop, a.ticker) : '', when].filter(Boolean).join(' · ');
       var btns = a.status === 'open'
