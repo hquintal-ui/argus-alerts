@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Argus Alerts</title>
+<meta name="theme-color" content="#1b3461">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Argus Alerts">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" id="mf" href="manifest.webmanifest">
+<script>if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) { var m = document.getElementById("mf"); if (m) m.parentNode.removeChild(m); }</script>
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+  :root { --bg:#f4f6f9; --card:#fff; --ink:#1f2d3d; --muted:#5b6675; --line:#e3e7ee; --blue:#1b3461; --red:#c01a26; --green:#1f7a3d; --amber:#a15c00; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f141b; --card:#18202a; --ink:#e8edf3; --muted:#9aa6b4; --line:#2a3440; --blue:#5b8ad6; --red:#f0414f; --green:#4cc27a; --amber:#f0a73a; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; padding: env(safe-area-inset-top) 16px 32px; }
+  header { display:flex; align-items:center; gap:12px; padding:16px 0 8px; }
+  header img { width:44px; height:44px; border-radius:10px; background:#fff; }
+  h1 { font-size:20px; margin:0; }
+  .sub { color:var(--muted); font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin:12px 0; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .pill { font-size:13px; font-weight:600; padding:3px 10px; border-radius:999px; border:1px solid var(--line); white-space:nowrap; }
+  .on { color:var(--green); } .off { color:var(--red); } .warn { color:var(--amber); }
+  button { font:inherit; font-weight:600; border:0; border-radius:12px; padding:14px 16px; width:100%; margin-top:10px; cursor:pointer; }
+  button.primary { background:var(--blue); color:#fff; }
+  button.go { background:var(--green); color:#fff; }
+  button.no { background:transparent; color:var(--red); border:2px solid var(--red); }
+  button.quiet { background:transparent; color:var(--ink); border:1px solid var(--line); }
+  button:disabled { opacity:.45; }
+  .btns { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .btns button { margin-top:10px; }
+  .ticker { font-size:22px; font-weight:800; letter-spacing:.5px; }
+  .people { margin:10px 0 0; padding:0; list-style:none; font-size:14px; }
+  .people li { display:flex; justify-content:space-between; padding:4px 0; border-top:1px solid var(--line); }
+  .note { font-size:13px; color:var(--muted); }
+  .hl { outline:3px solid var(--red); }
+  ol { margin:8px 0 0; padding-left:20px; }
+  .msg { min-height:20px; font-size:14px; margin-top:8px; }
+</style>
+</head>
+<body>
+<header>
+  <img src="icon-192.png" alt="">
+  <div><h1>Argus stop alerts</h1><div class="sub" id="who">Loading…</div></div>
+</header>
+
+<div class="card" id="setup">
+  <div class="row"><strong>Alerts on this phone</strong><span class="pill" id="state">Checking…</span></div>
+  <div id="installHelp" class="note" style="display:none"></div>
+  <button class="primary" id="enable" style="display:none">Turn on alerts</button>
+  <button class="quiet" id="test" style="display:none">Send me a test alert</button>
+  <div class="msg" id="setupMsg"></div>
+</div>
+
+<div id="alerts"></div>
+
+<p class="note">Alerts follow your phone's sound settings. They ring or buzz like any notification, but not in silent mode or Do Not Disturb unless you allow this app through.</p>
+
+<script>
+(function () {
+  var VAPID = 'BAV-JJrsOC-OuJXGbslsnKK3-GK8Kl0gtFp1VL91bTVXwiGSuITKXMR9kFnHHFmy-M00Ccsw7xeVA8SoYpVrvQo';
+  var API = 'https://hughes-quintal.app.n8n.cloud/webhook/argus-alert/api';
+  var qs = new URLSearchParams(location.search);
+  var t = qs.get('t') || '';
+  try { if (t) localStorage.setItem('argus_t', t); else t = localStorage.getItem('argus_t') || ''; } catch (e) {}
+  var focusId = qs.get('a') || '';
+  var $ = function (id) { return document.getElementById(id); };
+  var ua = navigator.userAgent;
+  var isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  var pushOK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  var reg = null;
+
+  if (t) { caches && caches.open('argus-alert').then(function (c) { return c.put('token', new Response(t)); }).catch(function () {}); }
+
+  function api(body) {
+    body.t = t;
+    return fetch(API, { method: 'POST', body: new URLSearchParams({ payload: JSON.stringify(body) }) })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, message: 'Server error ' + r.status }; }); });
+  }
+  function b64ToBytes(s) {
+    var pad = '='.repeat((4 - s.length % 4) % 4);
+    var raw = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function setState(txt, cls) { var s = $('state'); s.textContent = txt; s.className = 'pill ' + (cls || ''); }
+  function deviceName() {
+    if (isIOS) return 'iPhone'; if (/Android/.test(ua)) return 'Android'; return 'Browser';
+  }
+
+  function showInstallHelp() {
+    var h = $('installHelp');
+    if (isIOS && !standalone) {
+      h.innerHTML = 'On iPhone, alerts only work from the Home Screen app (iOS 16.4 or later):<ol><li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open <b>Argus Alerts</b> from the new icon and tap <b>Turn on alerts</b>.</li></ol>';
+      h.style.display = 'block';
+      return true;
+    }
+    if (!standalone && /Android/.test(ua)) {
+      h.innerHTML = 'For an icon on your home screen: Chrome menu <b>⋮</b> then <b>Add to Home screen</b> or <b>Install app</b>. You can turn on alerts here first.';
+      h.style.display = 'block';
+    }
+    return false;
+  }
+
+  function refreshSetup() {
+    if (!t) { setState('Link incomplete', 'off'); $('setupMsg').textContent = 'Open the full link you were sent.'; return; }
+    var blocked = showInstallHelp();
+    if (!pushOK) { setState(blocked ? 'Add to Home Screen first' : 'Not supported here', 'warn'); return; }
+    navigator.serviceWorker.register('sw.js', { scope: './' }).then(function (r) {
+      reg = r;
+      return navigator.serviceWorker.ready;
+    }).then(function () {
+      return reg.pushManager.getSubscription();
+    }).then(function (sub) {
+      if (Notification.permission === 'denied') {
+        setState('Blocked', 'off');
+        $('setupMsg').textContent = 'Notifications are blocked for this site. Allow them in your phone or browser settings, then reopen this page.';
+        return;
+      }
+      if (sub && Notification.permission === 'granted') {
+        setState('On', 'on');
+        $('enable').style.display = 'none';
+        $('test').style.display = 'block';
+        api({ action: 'subscribe', subscription: sub.toJSON(), device: deviceName() });
+      } else {
+        setState('Off', 'off');
+        $('enable').style.display = 'block';
+        $('test').style.display = 'none';
+      }
+    }).catch(function (e) { setState('Error', 'off'); $('setupMsg').textContent = String(e && e.message || e); });
+  }
+
+  $('enable').onclick = function () {
+    $('setupMsg').textContent = '';
+    Notification.requestPermission().then(function (p) {
+      if (p !== 'granted') throw new Error('Notifications were not allowed.');
+      return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID) });
+    }).then(function (sub) {
+      return api({ action: 'subscribe', subscription: sub.toJSON(), device: deviceName() });
+    }).then(function (res) {
+      if (!res.ok) throw new Error(res.message || 'Could not save this phone.');
+      $('setupMsg').textContent = 'This phone will now get Argus stop alerts.';
+      refreshSetup();
+    }).catch(function (e) { $('setupMsg').textContent = String(e && e.message || e); });
+  };
+
+  $('test').onclick = function () {
+    var b = $('test'); b.disabled = true;
+    api({ action: 'test' }).then(function (res) {
+      $('setupMsg').textContent = res.message || (res.ok ? 'Test alert on its way.' : 'Test failed.');
+      setTimeout(function () { b.disabled = false; }, 20000);
+      setTimeout(loadState, 4000);
+    });
+  };
+
+  function label(a) { return (a.is_test ? 'TEST ' : '') + a.ticker; }
+  function money(v) { return v ? '$' + Number(v).toFixed(2) : 'n/a'; }
+  function answerText(x) { return x === 'on_it' ? 'On it' : x === 'cant' ? "Can't" : 'No answer'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function render(data) {
+    var box = $('alerts');
+    if (!data.ok) { box.innerHTML = '<div class="card">' + esc(data.message || 'This link is not valid.') + '</div>'; return; }
+    $('who').textContent = 'Signed in as ' + data.name;
+    var list = data.alerts || [];
+    if (!list.length) { box.innerHTML = '<div class="card note">No stop alerts yet.</div>'; return; }
+    box.innerHTML = list.map(function (a) {
+      var st = a.status === 'open' ? '<span class="pill off">Needs a seller</span>'
+        : a.status === 'taken' ? '<span class="pill on">' + esc(a.taken_by) + ' on it</span>'
+        : '<span class="pill">Closed</span>';
+      var when = a.created ? new Date(a.created).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+      var ppl = (a.people || []).map(function (p) { return '<li><span>' + esc(p.name) + '</span><span>' + answerText(p.answer) + '</span></li>'; }).join('');
+      var btns = a.status === 'open'
+        ? '<div class="btns"><button class="go" data-a="' + esc(a.alert_id) + '" data-x="on_it">Yes, I\'m on it</button><button class="no" data-a="' + esc(a.alert_id) + '" data-x="cant">No, I can\'t</button></div>'
+        : '';
+      return '<div class="card' + (a.alert_id === focusId ? ' hl' : '') + '" id="c_' + esc(a.alert_id) + '">'
+        + '<div class="row"><span class="ticker">SELL ' + esc(label(a)) + '</span>' + st + '</div>'
+        + '<div class="note">' + esc(a.portfolio) + ' · last ' + money(a.price) + ' · stop ' + money(a.stop) + ' · ' + esc(when) + '</div>'
+        + '<ul class="people">' + ppl + '</ul>' + btns + '<div class="msg" id="m_' + esc(a.alert_id) + '"></div></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('button[data-a]'), function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute('data-a'), x = b.getAttribute('data-x');
+        Array.prototype.forEach.call(box.querySelectorAll('button[data-a="' + id + '"]'), function (z) { z.disabled = true; });
+        api({ action: 'respond', alert_id: id, answer: x }).then(function (res) {
+          loadState(function () { var m = $('m_' + id); if (m) m.textContent = (res.title ? res.title + '. ' : '') + (res.message || ''); });
+        });
+      };
+    });
+    if (focusId) { var el = $('c_' + focusId); if (el) el.scrollIntoView({ block: 'center' }); focusId = ''; }
+  }
+
+  function loadState(after) {
+    if (!t) return;
+    api({ action: 'state' }).then(function (d) { render(d); if (after) after(); }).catch(function () {});
+  }
+
+  refreshSetup();
+  loadState();
+  setInterval(function () { if (document.visibilityState === 'visible') loadState(); }, 15000);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') loadState(); });
+})();
+</script>
+</body>
+</html>
