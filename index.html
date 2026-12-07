@@ -130,7 +130,7 @@
   function showInstallHelp() {
     var h = $('installHelp');
     if (isIOS && !standalone) {
-      h.innerHTML = 'On iPhone, alerts only work from the Home Screen app (iOS 16.4 or later):<ol><li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open <b>Argus Alerts</b> from the new icon and tap <b>Turn on alerts</b>.</li></ol>';
+      h.innerHTML = 'This opened as a Safari page, not as the app, so the iPhone won&#39;t allow alerts here. Fix it once:<ol><li>Delete the Argus Alerts icon from the Home Screen.</li><li>Open the link from the email in <b>Safari</b>.</li><li>Tap Share, then <b>Add to Home Screen</b>. Make sure <b>Open as Web App</b> is switched ON, then tap <b>Add</b>.</li><li>Open Argus Alerts from the new icon. There should be no Safari address bar. Then tap <b>Turn on alerts</b>.</li></ol>';
       h.style.display = 'block';
       return true;
     }
@@ -144,7 +144,7 @@
   function refreshSetup() {
     if (!t) { setState('link not found', 'off'); $('offHelp').textContent = ''; $('pasteBox').style.display = 'block'; return; }
     var blocked = showInstallHelp();
-    if (!pushOK) { setState(blocked ? 'Add to Home Screen first' : 'Not supported here', 'warn'); return; }
+    if (!pushOK) { setState(blocked ? 'opened in Safari, not as the app' : 'Not supported here', 'warn'); return; }
     navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' }).then(function (r) {
       r.update().catch(function () {});
       reg = r;
@@ -305,6 +305,6 @@
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') loadState(); });
 })();
 </script>
-<p class="note" style="opacity:.6">Version 7 Dec B</p>
+<p class="note" style="opacity:.6">Version 7 Dec C</p>
 </body>
 </html>
