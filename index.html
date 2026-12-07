@@ -72,8 +72,11 @@
 <div class="msg" id="setupMsg"></div>
 <div id="pasteBox" style="display:none;margin:10px 0">
   <p style="margin:0 0 6px">Paste the link from your email here (long-press the link in the email, tap Copy Link):</p>
-  <input id="pasteIn" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://..." style="width:100%;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)">
-  <button id="pasteGo" style="margin-top:8px">Use this link</button>
+  <form id="pasteForm" action="#" novalidate>
+  <input id="pasteIn" type="text" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://..." style="width:100%;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)">
+  <button id="pasteGo" type="submit" style="margin-top:8px">Use this link</button>
+  <div id="pasteErr" style="color:var(--red);font-weight:600;margin-top:6px"></div>
+  </form>
 </div>
 
 <div id="alerts"></div>
@@ -171,14 +174,29 @@
     }).catch(function (e) { setState('Error', 'off'); $('setupMsg').textContent = String(e && e.message || e); });
   }
 
-  $('pasteGo').onclick = function () {
-    var v = String($('pasteIn').value || '').trim(), tok = '';
-    var m = v.match(/[?&#]t=([^&#\s]+)/);
-    if (m) tok = decodeURIComponent(m[1]); else if (/^[A-Za-z0-9_-]{12,}$/.test(v)) tok = v;
-    if (!tok) { $('setupMsg').textContent = 'That is not the full link. Copy the whole link from the email and try again.'; return; }
+  function tokenFrom(v) {
+    v = String(v || '').trim();
+    for (var i = 0; i < 4; i++) { try { var d = decodeURIComponent(v); if (d === v) break; v = d; } catch (e) { break; } }
+    var m = v.match(/[?&#]t=([A-Za-z0-9_-]{12,})/);
+    if (m) return m[1];
+    m = v.match(/^[A-Za-z0-9_-]{12,}$/);
+    return m ? m[0] : '';
+  }
+  function useLink() {
+    var tok = tokenFrom($('pasteIn').value);
+    if (!tok) { $('pasteErr').textContent = 'That is not the full link from the email. Copy the whole link and paste it again.'; return false; }
+    t = tok;
     try { localStorage.setItem('argus_t', tok); } catch (e) {}
-    location.replace('./?t=' + encodeURIComponent(tok));
-  };
+    try { caches && caches.open('argus-alert').then(function (c) { return c.put('token', new Response(tok)); }).catch(function () {}); } catch (e) {}
+    try { history.replaceState(null, '', './?t=' + encodeURIComponent(tok)); } catch (e) {}
+    $('pasteErr').textContent = '';
+    $('pasteBox').style.display = 'none';
+    $('setupMsg').textContent = 'Link saved.';
+    refreshSetup();
+    loadState();
+    return false;
+  }
+  $('pasteForm').onsubmit = function (e) { if (e) e.preventDefault(); useLink(); return false; };
   $('enable').onclick = function () {
     $('setupMsg').textContent = '';
     Notification.requestPermission().then(function (p) {
@@ -287,5 +305,6 @@
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') loadState(); });
 })();
 </script>
+<p class="note" style="opacity:.6">Version 7 Dec B</p>
 </body>
 </html>
