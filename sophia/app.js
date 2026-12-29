@@ -5,6 +5,9 @@ var $ = function (id) { return document.getElementById(id); };
 var store = { get: function (k) { try { return localStorage.getItem('sophia_' + k) || ''; } catch (e) { return ''; } }, set: function (k, v) { try { if (v) localStorage.setItem('sophia_' + k, v); else localStorage.removeItem('sophia_' + k); } catch (e) {} } };
 var qs = new URLSearchParams(location.search);
 var S = { t: store.get('t'), name: store.get('name'), msgs: [], chat: '', files: [], busy: false, speak: store.get('speak') === '1', prompt: null, rec: null };
+var TABS = qs.get('tabs') || ''; // shown beside the alarms: '1' in the one app, 'test' in its test copy
+var tab = { get: function (k) { try { return sessionStorage.getItem('sophia_' + k) || ''; } catch (e) { return ''; } }, set: function (k, v) { try { sessionStorage.setItem('sophia_' + k, v); } catch (e) {} } };
+if (TABS) { $('toAlarms').href = TABS === 'test' ? '../both/' : '../'; $('tabs').hidden = false; $('tabs').lastChild.onclick = function (e) { e.preventDefault(); }; }
 var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 var id = function () { return (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12)); };
 var show = function (el, on) { $(el).hidden = !on; };
@@ -25,7 +28,7 @@ function view() {
   var inn = !!S.t;
   show('signin', !inn); show('log', inn); show('composer', inn); show('side', inn); show('menu', inn); show('fresh', inn); show('speak', inn);
   $('who').textContent = inn ? 'Signed in as ' + S.name : 'Finance and Argus';
-  show('getApp', inn && !standalone);
+  show('getApp', inn && !standalone && !TABS);
 }
 $('send').onclick = function () {
   var e = $('email').value.trim(); if (!/^\S+@\S+\.\S+$/.test(e)) { $('smsg').textContent = 'Type your full email address.'; return; }
@@ -75,6 +78,7 @@ function md(t) {
 var TRY = ['How are the portfolios doing today?', 'Which open positions are closest to their stop?', 'How did yGANG do this month?', 'What is the news on our biggest loser?'];
 function when(iso) { return new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
 function render() {
+  tab.set('chat', S.chat);
   var log = $('log'), l = S.msgs.filter(function (m) { return m.chat === S.chat; });
   if (!l.length) {
     log.innerHTML = '<div class="empty"><h2>What do you want to know' + (S.name ? ', ' + esc(S.name) : '') + '?</h2><p>I look at the Argus ledger, live quotes, scores and news when you ask. You can type, talk, or add a file.</p>' + TRY.map(function (t) { return '<button class="try">' + esc(t) + '</button>'; }).join('') + '</div>';
@@ -114,7 +118,7 @@ function ask(text, voice) {
   if (S.busy) return; if (!text && !S.files.length) { $('q').focus(); return; }
   hush(); unlock();
   var m = { id: id(), chat: S.chat, at: new Date().toISOString(), q: text || 'What is in this file, and what does it mean for us?', a: '', st: 'pending', files: S.files.map(function (f) { return f.name; }).join(', '), sources: [] };
-  put(m); S.busy = true; $('ask').disabled = true; $('q').value = ''; grow(); render(); bottom();
+  put(m); S.busy = true; $('ask').disabled = true; $('q').value = ''; tab.set('draft', ''); grow(); render(); bottom();
   var t0 = Date.now(), tick = setInterval(function () { var w = document.querySelector('[data-id="' + m.id + '"] .wait'); if (w) w.textContent = 'Looking at the data... ' + Math.round((Date.now() - t0) / 1000) + ' s'; }, 1000);
   var sent = S.files;
   var finish = function (r) {
@@ -138,7 +142,7 @@ function again(m, finish, n) {
 }
 $('ask').onclick = function () { ask($('q').value, false); };
 function grow() { var q = $('q'); q.style.height = 'auto'; q.style.height = Math.min(180, q.scrollHeight) + 'px'; }
-$('q').oninput = grow;
+$('q').oninput = function () { grow(); tab.set('draft', $('q').value); };
 $('q').onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('ask').click(); } };
 
 // ---------- files ----------
@@ -222,7 +226,10 @@ window.addEventListener('appinstalled', function () { $('getText').textContent =
 $('install').onclick = function () { if (S.prompt) { S.prompt.prompt(); S.prompt.userChoice.then(function () { S.prompt = null; }); } else show('manual', true); };
 $('skip').onclick = function () { show('get', false); start(); };
 $('getApp').onclick = function () { $('side').classList.remove('open'); show('log', false); show('composer', false); show('get', true); };
-function start() { if (S.t) { view(); newChat(); load().catch(function (x) { if (S.t) hint(x.message + '. Your earlier chats could not be shown.', true); }); } else view(); }
+function start() { if (S.t) {
+  var was = TABS && tab.get('chat'); view(); if (was) { S.chat = was; render(); $('q').value = tab.get('draft'); grow(); } else newChat();
+  load().then(function () { if (was) bottom(); S.msgs.forEach(function (m) { if (m.st === 'pending' && Date.now() - new Date(m.at) < 300000) again(m, function (r) { put(r); if (S.chat === r.chat) { render(); bottom(); } }, 0); }); }).catch(function (x) { if (S.t) hint(x.message + '. Your earlier chats could not be shown.', true); });
+} else view(); }
 
 if (window.origin === 'null' || self !== top) { // opened inside another page's locked box: sign-in and microphone would not work
   show('get', true); $('getText').textContent = 'Open this address in a new browser tab: ' + location.href.split('?')[0]; show('install', false); show('skip', false);
