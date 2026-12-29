@@ -61,7 +61,7 @@ function md(t) {
     if (!l.trim()) { i++; continue; }
     if (/\|/.test(l) && /^\s*\|?\s*:?-{2,}/.test(L[i + 1] || '')) {
       var h = cells(l), body = []; i += 2; while (i < L.length && /\|/.test(L[i])) body.push(cells(L[i++]));
-      var num = h.map(function (x, k) { return body.length && body.every(function (r) { return /^[-+$(]?[\s$]*[\d.,]+\s*[%)xX]?$|^n\/a$|^$/.test((r[k] || '').replace(/\*/g, '')); }); });
+      var num = h.map(function (x, k) { return body.length && body.every(function (r) { return /^[-+$(]?(?:US|C)?[\s$]*[\d.,]+\s*[%)xX]?$|^n\/a$|^$/.test((r[k] || '').replace(/\*/g, '')); }); });
       out.push('<div class="tw"><table><thead><tr>' + h.map(function (c, k) { return '<th' + (num[k] ? ' class="n"' : '') + '>' + inline(c) + '</th>'; }).join('') + '</tr></thead><tbody>' + body.map(function (r) { return '<tr>' + h.map(function (x, k) { return '<td' + (num[k] ? ' class="n"' : '') + '>' + inline(r[k]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>'); continue;
     }
     if (/^\s*([-*•]|\d+[.)])\s+/.test(l)) {

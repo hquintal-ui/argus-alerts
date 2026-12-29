@@ -40,7 +40,7 @@ textarea:focus-visible{outline:0}#bar:focus-within{border-color:#7aa2e8}
 .me{margin:18px 0 0 auto;width:fit-content;max-width:85%;background:var(--mine);border-radius:14px 14px 4px 14px;padding:10px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
 .me small{display:block;color:var(--muted);margin-top:2px}
 .her{margin:14px 0 6px;overflow-wrap:anywhere}.her p{margin:0 0 10px}.her ul,.her ol{margin:0 0 10px;padding-left:22px}
-.tw{overflow-x:auto;margin:0 0 12px}table{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}th,td{padding:6px 12px 6px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}td.n,th.n{text-align:right;white-space:nowrap}
+.tw{overflow-x:auto;margin:0 0 12px}table{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}th,td{overflow-wrap:normal;word-break:normal;padding:6px 12px 6px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}td.n,th.n{text-align:right;white-space:nowrap}
 .foot{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:13px;color:var(--muted)}.foot button{border:0;background:transparent;color:var(--muted);text-decoration:underline;padding:2px 0;font-size:13px}.foot a{color:var(--muted)}
 .her a{color:inherit}code{font-family:Consolas,monospace;font-size:.92em}
 .wait{color:var(--muted)}
