@@ -120,7 +120,7 @@
   function setState(txt, cls) {
     var off = cls === 'off' || cls === 'warn';
     $('offBanner').style.display = off ? 'block' : 'none';
-    if (off) $('offText').textContent = 'Alerts are OFF on this phone: ' + txt + '.';
+    if (off) $('offText').textContent = (t ? 'Alerts on this phone: ' : 'Test page: ') + (t ? txt : 'your alarm link is not saved here yet') + '.';
   }
   function subscribe() { // test copy: never signs up
     return Promise.reject(new Error('Test page')); reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID) }).then(function (sub) {
