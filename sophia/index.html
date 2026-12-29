@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Sophia</title>
+<meta name="description" content="Private finance chat. Sign-in required.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1b3461">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; connect-src https://hughes-quintal.app.n8n.cloud; base-uri 'none'; form-action 'none'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <button id="menu" class="icon" aria-label="Show your chats" hidden>☰</button>
+  <img src="icon-192.png" alt="">
+  <div class="grow"><h1>Sophia</h1><div class="sub" id="who">Finance and Argus</div></div>
+  <button id="speak" class="mini" aria-pressed="false" hidden>Read answers aloud: off</button>
+  <button id="fresh" class="mini" hidden>New chat</button>
+</header>
+<div id="shell">
+  <nav id="side" hidden aria-label="Your chats"><div class="sideTitle">Your chats</div><div id="chats"></div><div class="sideFoot"><button id="getApp" class="mini wide">Install the app</button><button id="out" class="mini wide">Sign out</button></div></nav>
+  <main>
+    <section id="get" class="card" hidden>
+      <h2>Get the app on this computer</h2>
+      <p id="getText">It opens in its own window from the Start menu or the desktop, like any other program.</p>
+      <button id="install" class="primary">Install Sophia</button>
+      <div id="manual" hidden>
+        <p><b>Microsoft Edge:</b> open the menu (three dots, top right), then <b>More tools</b>, then <b>Apps</b>, then <b>Install this site as an app</b>.</p>
+        <p><b>Google Chrome:</b> open the menu (three dots, top right), then <b>Cast, save, and share</b>, then <b>Install page as app</b>.</p>
+      </div>
+      <button id="skip" class="quiet">Use it in the browser</button>
+    </section>
+    <section id="signin" class="card" hidden>
+      <h2>Sign in</h2>
+      <div id="s1"><label for="email">Your email address</label><input id="email" type="email" autocomplete="email" inputmode="email"><button id="send" class="primary">Email me a code</button></div>
+      <div id="s2" hidden><label for="code">The 6-digit code from the email</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"><button id="verify" class="primary">Sign in</button><button id="back" class="quiet">Use another address or get a new code</button></div>
+      <p class="msg" id="smsg" role="status"></p>
+    </section>
+    <div id="log" hidden aria-live="polite"></div>
+    <div id="composer" hidden>
+      <div id="chips"></div>
+      <div id="bar">
+        <button id="attach" class="icon" aria-label="Add a file" title="Add a file">＋</button>
+        <input id="file" type="file" multiple hidden accept=".xlsx,.xlsm,.docx,.csv,.tsv,.txt,.md,.json,.htm,.html,.pdf,.png,.jpg,.jpeg,.webp,.gif">
+        <textarea id="q" rows="1" placeholder="Ask about the portfolios, a stock or the market" aria-label="Your question"></textarea>
+        <button id="mic" class="icon" aria-label="Talk to Sophia" title="Talk to Sophia"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a6 6 0 0 1-12 0H4a8 8 0 0 0 7 7.94V22h2v-2.56a8 8 0 0 0 7-7.94h-2Z"/></svg></button>
+        <button id="ask" class="primary send" aria-label="Send">Send</button>
+      </div>
+      <div id="hint" role="status">Your group shares this app: a question asked here, and its answer, can help answer the others.</div>
+    </div>
+  </main>
+</div>
+<script src="files.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
