@@ -63,7 +63,7 @@
 <div class="tabs" role="navigation" aria-label="Alarms and Sophia"><a href="./" aria-current="page">Alarms</a><a href="../sophia/?tabs=test">Sophia</a></div>
 <header>
   <img src="../icon-192.png" alt="">
-  <div class="grow"><h1>Argus stop alerts</h1><div class="sub" id="who">Loading…</div></div>
+  <div class="grow"><h1>Argus alerts</h1><div class="sub" id="who">Loading…</div></div>
   <button class="mini" id="test" style="display:none">Test</button>
 </header>
 
@@ -207,7 +207,7 @@
       return subscribe();
     }).then(function (res) {
       if (!res.ok) throw new Error(res.message || 'Could not save this phone.');
-      $('setupMsg').textContent = 'This phone will now get Argus stop alerts.';
+      $('setupMsg').textContent = 'This phone will now get Argus alerts.';
       refreshSetup();
     }).catch(function (e) { $('offHelp').textContent = String(e && e.message || e); refreshSetup(); });
   };
@@ -237,17 +237,21 @@
     if (!data.ok) { box.innerHTML = '<div class="card">' + esc(data.message || 'This link is not valid.') + '</div>'; return; }
     $('who').textContent = 'Signed in as ' + data.name;
     var list = data.alerts || [];
-    if (!list.length) { box.innerHTML = '<div class="card note">No stop alerts yet.</div>'; return; }
+    if (!list.length) { box.innerHTML = '<div class="card note">No alerts yet.</div>'; return; }
     box.innerHTML = list.map(function (a) {
-      var st = a.status === 'open' ? '<span class="pill off">Needs a seller</span>'
+      var buy = a.kind === 'BUY';
+      var st = a.status === 'open' ? '<span class="pill off">' + (buy ? 'Needs a buyer' : 'Needs a seller') + '</span>'
         : a.status === 'taken' ? '<span class="pill on">Done</span>'
         : '<span class="pill">Closed</span>';
       var when = a.created ? new Date(a.created).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
       // Who answered what: only while nobody has it. Once taken, the header says who.
       var ppl = a.status === 'open' ? (a.people || []).map(function (p) { return '<li><span>' + esc(p.name) + '</span><span>' + answerText(p.answer) + '</span></li>'; }).join('') : '';
-      var hasCard = a.cost !== null && a.cost !== undefined && Number(a.cost) > 0;
+      var hasCard = !buy && a.cost !== null && a.cost !== undefined && Number(a.cost) > 0;
       var pr = Number(a.profit);
-      var nums = hasCard
+      // Buys: one line per stock from the alert's own detail (shares and price), no profit or stop.
+      var nums = buy
+        ? '<div style="margin-top:8px;font-weight:600">' + String(a.detail || '').split(';').map(function (x) { return esc(x.trim()); }).filter(Boolean).join('<br>') + '</div>'
+        : hasCard
         ? '<div class="nums"><div><small>Purchase cost</small><b>' + money(a.cost, a.ticker) + '</b></div>'
           + '<div><small>Price at alert</small><b>' + money(a.price, a.ticker) + '</b></div>'
           + '<div><small>Profit</small><b class="' + (pr >= 0 ? 'up' : 'down') + '">' + (pr >= 0 ? '+' : '') + money(pr, a.ticker) + '</b></div></div>'
@@ -255,12 +259,12 @@
       var rt = a.status === 'taken'
         ? '<div class="rt">Taken by ' + esc(a.taken_by) + (a.response_secs !== null && a.response_secs !== undefined ? ' in ' + mmss(a.response_secs) : '') + '</div>'
         : a.status === 'open' && a.created ? '<div class="rt warn">Open for <span class="tick" data-since="' + esc(a.created) + '">' + mmss((Date.now() - new Date(a.created).getTime()) / 1000) + '</span></div>' : '';
-      var small = [a.shares ? a.shares + ' shares' : '', hasCard ? 'stop ' + money(a.stop, a.ticker) : '', when].filter(Boolean).join(' · ');
+      var small = [!buy && a.shares ? a.shares + ' shares' : '', hasCard ? 'stop ' + money(a.stop, a.ticker) : '', when].filter(Boolean).join(' · ');
       var btns = a.status === 'open'
         ? '<div class="btns"><button class="go" data-a="' + esc(a.alert_id) + '" data-x="on_it">Yes, I\'m on it</button><button class="no" data-a="' + esc(a.alert_id) + '" data-x="cant">No, I can\'t</button></div>'
         : '';
       return '<div class="card' + (a.alert_id === focusId ? ' hl' : '') + '" id="c_' + esc(a.alert_id) + '">'
-        + '<div class="row"><span class="ticker">SELL ' + esc(label(a)) + '</span>' + st + '</div>'
+        + '<div class="row"><span class="ticker">' + (buy ? 'BUY ' : 'SELL ') + esc(label(a)) + '</span>' + st + '</div>'
         + '<div class="pf">' + esc(a.portfolio) + '</div>'
         + nums + rt
         + '<div class="note" style="margin-top:8px">' + esc(small) + '</div>'
@@ -279,7 +283,7 @@
   }
 
   // Notifications for alerts that are no longer open (taken, closed, info messages) are cleared
-  // whenever the app is open, so the icon badge only counts alerts that still need a seller.
+  // whenever the app is open, so the icon badge only counts alerts that still need someone.
   function clearStale(d) {
     if (!('serviceWorker' in navigator)) return;
     var open = {};
