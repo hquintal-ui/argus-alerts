@@ -54,6 +54,19 @@
   .nums b { display:block; font-size:21px; line-height:1.2; }
   .up { color:var(--green); } .down { color:var(--red); }
   .rt { font-size:16px; font-weight:700; margin-top:10px; }
+  /* Alert cards: open ones a little tighter, finished ones down to three short lines. */
+  #alerts .card { padding:12px; margin:8px 0; }
+  #alerts .nums { margin-top:8px; }
+  #alerts .nums b { font-size:18px; }
+  #alerts .rt { margin-top:6px; }
+  #alerts .people { margin-top:6px; }
+  #alerts .people li { padding:2px 0; }
+  #alerts .msg:empty { display:none; }
+  #alerts .card.fin { padding:8px 12px; margin:6px 0; border-radius:10px; }
+  .fin .ticker { font-size:16px; letter-spacing:0; }
+  .fin .pill { font-size:12px; padding:1px 8px; }
+  .fin .note { line-height:1.35; margin-top:2px; }
+  .fin .note b { color:var(--ink); } .fin .note b.up { color:var(--green); } .fin .note b.down { color:var(--red); }
 </style>
 </head>
 <body>
@@ -260,6 +273,18 @@
       var btns = a.status === 'open'
         ? '<div class="btns"><button class="go" data-a="' + esc(a.alert_id) + '" data-x="on_it">Yes, I\'m on it</button><button class="no" data-a="' + esc(a.alert_id) + '" data-x="cant">No, I can\'t</button></div>'
         : '';
+      if (a.status !== 'open') {
+        // Finished alerts: same facts as before, on short lines, so history needs less scrolling.
+        var facts = buy ? String(a.detail || '').split(';').map(function (x) { return esc(x.trim()); }).filter(Boolean).join(' · ')
+          : hasCard ? 'Cost <b>' + money(a.cost, a.ticker) + '</b> · Alert <b>' + money(a.price, a.ticker) + '</b> · Profit <b class="' + (pr >= 0 ? 'up' : 'down') + '">' + (pr >= 0 ? '+' : '') + money(pr, a.ticker) + '</b>'
+          : 'Alert <b>' + money(a.price, a.ticker) + '</b> · Stop <b>' + money(a.stop, a.ticker) + '</b>';
+        var took = a.status === 'taken' ? 'Taken by ' + a.taken_by + (a.response_secs !== null && a.response_secs !== undefined ? ' in ' + mmss(a.response_secs) : '') : '';
+        return '<div class="card fin' + (a.alert_id === focusId ? ' hl' : '') + '" id="c_' + esc(a.alert_id) + '">'
+          + '<div class="row"><span class="ticker">' + (buy ? 'BUY ' : 'SELL ') + esc(label(a)) + '</span>' + st + '</div>'
+          + '<div class="note">' + facts + '</div>'
+          + '<div class="note">' + esc([a.portfolio, took, small].filter(Boolean).join(' · ')) + '</div>'
+          + '<div class="msg" id="m_' + esc(a.alert_id) + '"></div></div>';
+      }
       return '<div class="card' + (a.alert_id === focusId ? ' hl' : '') + '" id="c_' + esc(a.alert_id) + '">'
         + '<div class="row"><span class="ticker">' + (buy ? 'BUY ' : 'SELL ') + esc(label(a)) + '</span>' + st + '</div>'
         + '<div class="pf">' + esc(a.portfolio) + '</div>'
@@ -309,6 +334,6 @@
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') loadState(); });
 })();
 </script>
-<p class="note" style="opacity:.6">Version 8 Jan A</p>
+<p class="note" style="opacity:.6">Version 8 Jan B</p>
 </body>
 </html>
